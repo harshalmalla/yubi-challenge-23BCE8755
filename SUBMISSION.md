@@ -1,7 +1,7 @@
 Submission Header: Problem 5 – Autonomous Portfolio Management System
 Candidate Name: Harshal Malla
-Institution & Roll Identifier: VIT-AP University | ROLL_NUMBER
-GitHub Repository Link: REPO_URL
+Institution & Roll Identifier: VIT-AP University | 23BCE8755
+GitHub Repository Link: https://github.com/harshalmalla/yubi-challenge-23BCE8755
 Target Commit Hash: in the submission form (a file cannot hold its own commit's hash)
 
 ## 1. Problem Definition
@@ -56,7 +56,7 @@ Environment: Docker `python:3.12.8-slim`, Apple M5, one process. Simulated marke
 
 Active wins on Sharpe in 14/20 paths and on drawdown in 15/20. Returns are time-weighted.
 
-Latency per account-day: p50 19 µs, p90 25 µs, p99 73 µs. Throughput is about 46,000 account-days/s, flat from 50 to 500 accounts. `make run` (build, tests, 21 simulations) takes about 66 s.
+Latency per account-day: p50 19 µs, p90 25 µs, p99 73 µs. Throughput is about 46,000 account-days/s, flat from 50 to 500 accounts. Cold `make run` from a fresh clone: 68 s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 

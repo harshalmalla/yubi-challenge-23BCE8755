@@ -11,7 +11,7 @@ make run
 ```
 
 This builds the image, runs the test suite, then runs the simulation. It
-takes about a minute on a warm Docker cache, including the build.
+takes 68 s from a fresh clone with no Docker cache, including the build.
 Reports are written to `./out`. The command exits non-zero if a test fails or
 an account ends any day in breach.
 
