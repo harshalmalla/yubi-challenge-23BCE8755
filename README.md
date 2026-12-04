@@ -84,6 +84,7 @@ breaches.
 | `src/portfolio/ledger.py` | append-only ledger per account |
 | `src/portfolio/engine.py` | daily loop; also the buy-and-hold baseline |
 | `src/portfolio/report.py` | returns, risk, turnover, CSV output |
+| `src/portfolio/html_report.py` | the HTML report |
 | `src/portfolio/bench.py` | latency and scaling benchmark |
 
 ## Invariants and where they are tested
@@ -104,6 +105,10 @@ same examples run every time.
 
 ## Output
 
+- `report.html`: one self-contained page (inline SVG, no server, no external
+  files). Open it in any browser: growth of 1 rupee against buy-and-hold with
+  risk-off periods shaded, accounts outside their mandate per day, the
+  20-path table, and a sortable account table
 - `summary.txt`: integrity counts, returns against buy-and-hold by profile,
   runtime, and a check across 20 more seeded market paths
 - `accounts.csv`: per-account metrics for both strategies

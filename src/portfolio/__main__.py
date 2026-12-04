@@ -3,7 +3,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import engine, report
+from . import engine, html_report, report
 from .clients import generate
 from .inputs import load_clients, load_prices
 from .market import simulate
@@ -48,9 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     header = f"Portfolio simulation: {source}, {len(clients)} accounts, {days} trading days"
     ok = all(n == 0 for n in active.breach_days.values()) and not active.failed_withdrawals
     text = report.summary(header, clients, active, hold, stats, timings, len(clients) * len(path.prices))
+    rows = []
     if args.paths and not args.prices:
         t = time.perf_counter()
-        rows = []
         for seed in range(args.seed + 1, args.seed + 1 + args.paths):
             p, cl = simulate(seed, days), generate(seed, args.accounts, days)
             rows.append(report.path_row(seed, cl, p, engine.run(cl, p), engine.run(cl, p, active=False)))
@@ -59,8 +59,9 @@ def main(argv: list[str] | None = None) -> int:
         if any(r.active_breach_days for r in rows):
             ok = False
     (args.out / "summary.txt").write_text(text + "\n")
+    (args.out / "report.html").write_text(html_report.render(header, clients, active, hold, stats, rows))
     print(text)
-    print(f"\nwrote {args.out}/summary.txt, accounts.csv, rejections.csv, ledger.csv")
+    print(f"\nwrote {args.out}/report.html, summary.txt, accounts.csv, rejections.csv, ledger.csv")
     return 0 if ok else 1
 
 

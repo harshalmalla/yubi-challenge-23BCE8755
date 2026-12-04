@@ -28,6 +28,8 @@ class Result:
     failed_withdrawals: list[tuple[int, str, Decimal]] = field(default_factory=list)
     risk_off_days: int = 0
     approved_orders: int = 0
+    risk_off_by_day: list[bool] = field(default_factory=list)
+    breaches_by_day: list[int] = field(default_factory=list)  # accounts over a limit after trading
 
 
 def run(clients: list[Client], path: MarketPath, active: bool = True) -> Result:
@@ -44,6 +46,8 @@ def run(clients: list[Client], path: MarketPath, active: bool = True) -> Result:
         risk_off = strategy.is_risk_off(seen, risk_off)
         vols = strategy.trailing_vols(seen, strategy.TILT_WINDOW)
         res.risk_off_days += risk_off
+        res.risk_off_by_day.append(risk_off)
+        res.breaches_by_day.append(0)
         for c in clients:
             _step(c, ledgers[c.id], day, prices, risk_off, vols, res, active)
     return res
@@ -95,4 +99,5 @@ def _step(
 
     if compliance.breaches(c.mandate, led.cash, led.holdings, prices):
         res.breach_days[c.id] += 1
+        res.breaches_by_day[day] += 1
     res.nav[c.id].append(led.value(prices))
