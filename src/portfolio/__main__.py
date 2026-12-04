@@ -1,14 +1,68 @@
 import argparse
+import sys
+import time
+from pathlib import Path
+
+from . import engine, report
+from .clients import generate
+from .inputs import load_clients, load_prices
+from .market import simulate
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="portfolio")
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="portfolio", description="Run the portfolio simulation.")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--accounts", type=int, default=50)
-    parser.add_argument("--days", type=int, default=504)
-    args = parser.parse_args()
-    print(f"seed={args.seed} accounts={args.accounts} days={args.days}")
+    parser.add_argument("--days", type=int, default=504, help="trading days; 504 is two years")
+    parser.add_argument("--prices", type=Path, help="CSV of daily prices instead of the simulator")
+    parser.add_argument("--clients", type=Path, help="JSON list of clients instead of generated ones")
+    parser.add_argument("--paths", type=int, default=20, help="extra seeded market paths to check; 0 to skip")
+    parser.add_argument("--out", type=Path, default=Path("out"))
+    args = parser.parse_args(argv)
+
+    timings = {}
+    t = time.perf_counter()
+    try:
+        path = load_prices(args.prices) if args.prices else simulate(args.seed, args.days)
+        days = len(path.prices) - 1
+        clients = load_clients(args.clients, days) if args.clients else generate(args.seed, args.accounts, days)
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    timings["market and clients"] = time.perf_counter() - t
+
+    t = time.perf_counter()
+    active = engine.run(clients, path)
+    timings["active run"] = time.perf_counter() - t
+    t = time.perf_counter()
+    hold = engine.run(clients, path, active=False)
+    timings["buy-and-hold run"] = time.perf_counter() - t
+
+    stats = {
+        "active": [report.account_stats(c, active, path) for c in clients],
+        "hold": [report.account_stats(c, hold, path) for c in clients],
+    }
+    report.write_csvs(args.out, [(k, s) for k, rows in stats.items() for s in rows], active)
+
+    source = f"prices {args.prices}" if args.prices else f"seed {args.seed}"
+    header = f"Portfolio simulation: {source}, {len(clients)} accounts, {days} trading days"
+    ok = all(n == 0 for n in active.breach_days.values()) and not active.failed_withdrawals
+    text = report.summary(header, clients, active, hold, stats, timings, len(clients) * len(path.prices))
+    if args.paths and not args.prices:
+        t = time.perf_counter()
+        rows = []
+        for seed in range(args.seed + 1, args.seed + 1 + args.paths):
+            p, cl = simulate(seed, days), generate(seed, args.accounts, days)
+            rows.append(report.path_row(seed, cl, p, engine.run(cl, p), engine.run(cl, p, active=False)))
+        text += "\n\n" + report.robustness(rows, args.accounts, days)
+        text += f"\n  {'time for all ' + str(args.paths) + ' paths':<36}{time.perf_counter() - t:.1f} s"
+        if any(r.active_breach_days for r in rows):
+            ok = False
+    (args.out / "summary.txt").write_text(text + "\n")
+    print(text)
+    print(f"\nwrote {args.out}/summary.txt, accounts.csv, rejections.csv, ledger.csv")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

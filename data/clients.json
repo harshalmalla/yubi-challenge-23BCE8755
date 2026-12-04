@@ -1,0 +1,10 @@
+[
+  {"id": "RETIREE-01", "profile": "conservative", "initial_cash": "25000000.00",
+   "flows": {"126": "-1500000.00", "252": "-1500000.00", "378": "-1500000.00", "504": "-1500000.00"}},
+  {"id": "FAMILY-02", "profile": "balanced", "initial_cash": "4000000.00", "excluded": ["GOLD"],
+   "flows": {"21": "50000.00", "42": "50000.00", "63": "50000.00", "84": "50000.00", "105": "50000.00", "126": "50000.00"}},
+  {"id": "FOUNDER-03", "profile": "aggressive", "initial_cash": "120000000.00", "max_weight": "0.25",
+   "flows": {"300": "-30000000.00"}},
+  {"id": "ESG-04", "profile": "balanced", "initial_cash": "750000.00", "excluded": ["HY", "GOLD"], "max_equity": "0.50"},
+  {"id": "TRUST-05", "profile": "conservative", "initial_cash": "60000000.00", "min_cash": "0.10"}
+]

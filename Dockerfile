@@ -11,5 +11,6 @@ RUN pip install --no-cache-dir -r requirements-dev.txt
 
 COPY src ./src
 COPY tests ./tests
+COPY data ./data
 
 CMD ["sh", "-c", "pytest -q && python -m portfolio"]
