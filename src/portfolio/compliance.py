@@ -1,10 +1,13 @@
 """Compliance gate: the only path from a proposed order to the ledger.
 
 Rule: a BUY is approved only if the account is fully compliant after it.
-A SELL is approved if it does not go short; selling only reduces risk.
-So trading can never cause a breach (active breach). Market moves and
-withdrawals can still push an account over a limit (passive breach);
-breaches() reports those so the rebalancer can sell them down.
+A SELL is approved if it does not go short and adds no breach the account
+did not already have. A sell's fee lowers the account value, which can push
+another position over its cap; a breach that is already there may remain,
+so a breached account can still sell back into line. So trading can never
+cause a breach (active breach). Market moves and withdrawals can still push
+an account over a limit (passive breach); breaches() reports those so the
+rebalancer can sell them down.
 """
 from dataclasses import dataclass
 from decimal import Decimal
@@ -28,7 +31,10 @@ def check(
     holdings: dict[str, Decimal],
     prices: dict[str, Decimal],
     order: Order,
+    fill_price: Decimal | None = None,
 ) -> Decision:
+    """fill_price is what the order trades at (with slippage); holdings are
+    still valued at prices. Defaults to prices[order.symbol]."""
     asset = ASSET_BY_SYMBOL.get(order.symbol)
     if asset is None:
         return Decision(False, f"unknown_symbol {order.symbol}")
@@ -36,11 +42,18 @@ def check(
         return Decision(False, f"bad_units {order.units}")
 
     held = holdings.get(order.symbol, Decimal(0))
-    delta, _ = trade_cash(order.side, order.units, prices[order.symbol], asset.cost_bps)
+    price = prices[order.symbol] if fill_price is None else fill_price
+    delta, _ = trade_cash(order.side, order.units, price, asset.cost_bps)
 
     if order.side is Side.SELL:
         if order.units > held:
             return Decision(False, f"short_sell {order.symbol} {order.units} > held {held}")
+        after = dict(holdings)
+        after[order.symbol] = held - order.units
+        before = _kinds(breaches(mandate, cash, holdings, prices))
+        new = [b for b in breaches(mandate, cash + delta, after, prices) if _kind(b) not in before]
+        if new:
+            return Decision(False, new[0])
         return Decision(True, OK)
 
     if order.symbol in mandate.excluded:
@@ -54,6 +67,16 @@ def check(
     if problems:
         return Decision(False, problems[0])
     return Decision(True, OK)
+
+
+def _kind(problem: str) -> str:
+    """'max_weight CORP 30.01% > 30.00%' -> 'max_weight CORP'; the numbers move."""
+    name, _, rest = problem.partition(" ")
+    return f"{name} {rest.split()[0]}" if name in ("max_weight", "excluded_holding") else name
+
+
+def _kinds(problems: list[str]) -> set[str]:
+    return {_kind(p) for p in problems}
 
 
 def breaches(

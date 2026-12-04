@@ -44,6 +44,11 @@ docker run --rm -v "$PWD/out:/app/out" yubi-portfolio \
   withdrawal), and `max_weight`, `max_equity` or `min_cash` to override the
   profile's limits.
 
+Execution can be made harsher: `--lag 1` decides on yesterday's prices and
+trades at today's, and `--slippage-bps 10` fills buys 10 bps above the price
+and sells 10 bps below. With lag 1 a market breach is seen a day late, so the
+run allows an account to be over a limit for one day, never two.
+
 Both files are validated before anything runs. A bad file stops the run with
 `error: <file> <where>: <what>` and exit code 2. Samples are in `data/`.
 
@@ -93,6 +98,8 @@ breaches.
 |---|---|
 | no account is over a limit after trading, on any seed | `test_engine.py::test_any_market_any_clients_zero_breaches` |
 | an approved order never creates a breach | `test_compliance.py::test_approved_orders_never_cause_a_breach` |
+| a sell's fee cannot push another position over its cap | `test_compliance.py::test_sell_fee_cannot_push_another_position_over_its_cap` |
+| next-day execution with slippage keeps every ledger invariant | `test_engine.py::test_next_day_execution_with_slippage` |
 | bad orders are rejected with a reason | `test_engine.py::test_hostile_orders_are_all_blocked` |
 | cash and holdings never go negative; a failed post changes nothing | `test_ledger.py` |
 | replaying the ledger gives the live state | `test_ledger.py`, checked again for every account after every run |
@@ -100,7 +107,7 @@ breaches.
 | excluded assets are never bought | `test_engine.py::check_invariants` |
 | withdrawals that cannot be paid are reported, not hidden | `test_engine.py::test_withdraw_everything` |
 
-The suite has 74 tests. Many are Hypothesis property tests, set up so the
+The suite has 79 tests. Many are Hypothesis property tests, set up so the
 same examples run every time.
 
 ## Output

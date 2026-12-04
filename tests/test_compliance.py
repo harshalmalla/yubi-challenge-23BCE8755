@@ -133,3 +133,28 @@ def test_fee_can_push_another_position_over_its_cap():
 
 def test_empty_account_has_no_breaches():
     assert breaches(BALANCED, D("0"), {}, FLAT) == []
+
+
+def test_sell_fee_cannot_push_another_position_over_its_cap():
+    # CORP at exactly 30%; selling GSEC pays a fee, NAV drops, CORP would go over
+    holdings = {"CORP": D("300"), "GSEC": D("10")}
+    cash = D("69000.00")
+    r = check(BALANCED, cash, holdings, FLAT, Order("A", "GSEC", Side.SELL, D("10"))).reason
+    assert r.startswith("max_weight CORP")
+
+
+def test_breached_account_can_still_sell():
+    # CORP already over its cap: a sell that leaves that same breach is approved
+    holdings = {"CORP": D("310"), "GSEC": D("10")}
+    cash = D("68000.00")
+    assert check(BALANCED, cash, holdings, FLAT, Order("A", "GSEC", Side.SELL, D("10"))).approved
+    assert check(BALANCED, cash, holdings, FLAT, Order("A", "CORP", Side.SELL, D("20"))).approved
+
+
+def test_buy_pays_the_fill_price_not_the_quote():
+    # 10% above the quote, 950 units no longer fit in 100,000 of cash
+    order = Order("A", "GSEC", Side.BUY, D("950"))
+    roomy = Mandate("balanced", D("1"), D("1"), D("0"), frozenset())
+    assert check(roomy, D("100000.00"), {}, FLAT, order).approved
+    r = check(roomy, D("100000.00"), {}, FLAT, order, FLAT["GSEC"] * D("1.1")).reason
+    assert r.startswith("insufficient_cash")

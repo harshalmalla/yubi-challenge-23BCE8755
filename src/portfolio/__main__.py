@@ -17,6 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prices", type=Path, help="CSV of daily prices instead of the simulator")
     parser.add_argument("--clients", type=Path, help="JSON list of clients instead of generated ones")
     parser.add_argument("--paths", type=int, default=20, help="extra seeded market paths to check; 0 to skip")
+    parser.add_argument("--lag", type=int, choices=(0, 1), default=0, help="1: decide on yesterday's prices")
+    parser.add_argument("--slippage-bps", type=int, default=0, help="buys fill this much above the price, sells below")
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args(argv)
 
@@ -32,7 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     timings["market and clients"] = time.perf_counter() - t
 
     t = time.perf_counter()
-    active = engine.run(clients, path)
+    execution = dict(lag=args.lag, slippage_bps=args.slippage_bps)
+    active = engine.run(clients, path, **execution)
     timings["active run"] = time.perf_counter() - t
     t = time.perf_counter()
     hold = engine.run(clients, path, active=False)
@@ -46,18 +49,22 @@ def main(argv: list[str] | None = None) -> int:
 
     source = f"prices {args.prices}" if args.prices else f"seed {args.seed}"
     header = f"Portfolio simulation: {source}, {len(clients)} accounts, {days} trading days"
-    ok = all(n == 0 for n in active.breach_days.values()) and not active.failed_withdrawals
+    if args.lag or args.slippage_bps:
+        header += f"; lag {args.lag} day, slippage {args.slippage_bps} bps"
+    # with lag 1 a market breach is only seen the next day, so one day over a limit is expected
+    allowed = args.lag
+    ok = max(active.max_breach_streak.values()) <= allowed and not active.failed_withdrawals
     text = report.summary(header, clients, active, hold, stats, timings, len(clients) * len(path.prices))
     rows = []
     if args.paths and not args.prices:
         t = time.perf_counter()
         for seed in range(args.seed + 1, args.seed + 1 + args.paths):
             p, cl = simulate(seed, days), generate(seed, args.accounts, days)
-            rows.append(report.path_row(seed, cl, p, engine.run(cl, p), engine.run(cl, p, active=False)))
+            a = engine.run(cl, p, **execution)
+            rows.append(report.path_row(seed, cl, p, a, engine.run(cl, p, active=False)))
+            ok = ok and max(a.max_breach_streak.values()) <= allowed
         text += "\n\n" + report.robustness(rows, args.accounts, days)
         text += f"\n  {'time for all ' + str(args.paths) + ' paths':<36}{time.perf_counter() - t:.1f} s"
-        if any(r.active_breach_days for r in rows):
-            ok = False
     (args.out / "summary.txt").write_text(text + "\n")
     files = [
         ("summary.txt", "the text summary printed above", 0),

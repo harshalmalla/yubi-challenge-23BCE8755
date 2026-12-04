@@ -91,3 +91,21 @@ def test_buy_and_hold_only_trades_on_day_0_and_to_pay_withdrawals():
         trade_days = {t.day for t in res.ledgers[c.id].txns if t.kind in ("buy", "sell")}
         assert trade_days <= {0} | out_days
         assert out_days <= trade_days
+
+
+def test_next_day_execution_with_slippage():
+    # decide on yesterday's prices, trade at today's plus 10 bps
+    clients = generate(7, 20, 300)
+    path = simulate(7, 300)
+    res = engine.run(clients, path, lag=1, slippage_bps=10)
+    for c in clients:
+        led = res.ledgers[c.id]
+        assert led.replay() == (led.cash, led.holdings)
+        assert led.cash >= 0 and all(q > 0 for q in led.holdings.values())
+        assert not {t.symbol for t in led.txns if t.kind == "buy"} & c.mandate.excluded
+        for t in led.txns:
+            if t.kind in ("buy", "sell"):
+                mid = path.prices[t.day][t.symbol]
+                assert t.price == mid * (D("1.001") if t.kind == "buy" else D("0.999"))
+        # stale decisions can leave a market breach overnight, never longer here
+        assert res.max_breach_streak[c.id] <= 1

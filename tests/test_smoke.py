@@ -20,6 +20,12 @@ def test_cli_writes_reports(tmp_path):
     assert "http" not in page  # self-contained: no external files
 
 
+def test_cli_next_day_execution(tmp_path):
+    out = run_cli("--days", "60", "--accounts", "5", "--paths", "2", "--lag", "1", "--slippage-bps", "10", "--out", str(tmp_path))
+    assert out.returncode == 0, out.stderr
+    assert "lag 1 day, slippage 10 bps" in out.stdout
+
+
 def test_cli_runs_on_the_sample_files(tmp_path):
     out = run_cli(
         "--prices", str(ROOT / "data/prices.csv"),
