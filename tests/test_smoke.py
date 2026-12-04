@@ -13,9 +13,9 @@ def test_cli_writes_reports(tmp_path):
     out = run_cli("--days", "60", "--accounts", "5", "--out", str(tmp_path))
     assert out.returncode == 0, out.stderr
     assert "breach-days after trading      0" in out.stdout
-    for name in ("report.html", "summary.txt", "accounts.csv", "rejections.csv", "ledger.csv"):
+    for name in ("index.html", "summary.txt", "accounts.csv", "rejections.csv", "ledger.csv"):
         assert (tmp_path / name).exists()
-    page = (tmp_path / "report.html").read_text()
+    page = (tmp_path / "index.html").read_text()
     assert page.startswith("<!DOCTYPE html>") and page.count("<svg") == 2
     assert "http" not in page  # self-contained: no external files
 
@@ -28,7 +28,7 @@ def test_cli_runs_on_the_sample_files(tmp_path):
     )
     assert out.returncode == 0, out.stderr
     assert "5 accounts, 504 trading days" in out.stdout
-    assert "RETIREE-01" in (tmp_path / "report.html").read_text()
+    assert "RETIREE-01" in (tmp_path / "index.html").read_text()
 
 
 def test_cli_reports_bad_input_without_a_traceback(tmp_path):

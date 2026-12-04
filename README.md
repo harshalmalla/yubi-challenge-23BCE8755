@@ -105,7 +105,7 @@ same examples run every time.
 
 ## Output
 
-- `report.html`: one self-contained page (inline SVG, no server, no external
+- `index.html`: one self-contained page (inline SVG, no server, no external
   files). Open it in any browser: growth of 1 rupee against buy-and-hold with
   risk-off periods shaded, accounts outside their mandate per day, the
   20-path table, and a sortable account table

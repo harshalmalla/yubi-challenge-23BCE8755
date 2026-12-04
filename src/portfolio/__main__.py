@@ -59,9 +59,16 @@ def main(argv: list[str] | None = None) -> int:
         if any(r.active_breach_days for r in rows):
             ok = False
     (args.out / "summary.txt").write_text(text + "\n")
-    (args.out / "report.html").write_text(html_report.render(header, clients, active, hold, stats, rows))
+    files = [
+        ("summary.txt", "the text summary printed above", 0),
+        ("accounts.csv", "per-account metrics, active and buy-and-hold", 0),
+        ("rejections.csv", "every rejected order with its reason", 0),
+        ("ledger.csv", "every transaction of every account", 0),
+    ]
+    files = [(name, what, (args.out / name).stat().st_size) for name, what, _ in files]
+    (args.out / "index.html").write_text(html_report.render(header, clients, active, hold, stats, rows, files))
     print(text)
-    print(f"\nwrote {args.out}/report.html, summary.txt, accounts.csv, rejections.csv, ledger.csv")
+    print(f"\nwrote {args.out}/index.html, summary.txt, accounts.csv, rejections.csv, ledger.csv")
     return 0 if ok else 1
 
 
