@@ -79,3 +79,15 @@ def test_hostile_orders_are_all_blocked(monkeypatch):
     reasons = {r.reason.split()[0] for r in res.rejections}
     assert {"max_weight", "short_sell", "unknown_symbol"} <= reasons
     assert len(res.rejections) >= 3 * 20  # at least 3 per rebalance, 20 accounts, day 0 alone
+
+
+def test_buy_and_hold_only_trades_on_day_0_and_to_pay_withdrawals():
+    clients = generate(4, 15, 300)
+    assert any(f < 0 for c in clients for f in c.flows.values())
+    res = engine.run(clients, simulate(4, 300), active=False)
+    assert res.failed_withdrawals == []
+    for c in clients:
+        out_days = {d for d, f in c.flows.items() if f < 0}
+        trade_days = {t.day for t in res.ledgers[c.id].txns if t.kind in ("buy", "sell")}
+        assert trade_days <= {0} | out_days
+        assert out_days <= trade_days

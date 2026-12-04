@@ -30,33 +30,54 @@ class Result:
     approved_orders: int = 0
 
 
-def run(clients: list[Client], path: MarketPath) -> Result:
+def run(clients: list[Client], path: MarketPath, active: bool = True) -> Result:
+    """active=False is the buy-and-hold baseline: invest on day 0, then trade
+    only to pay withdrawals, selling every holding pro rata."""
     ledgers = {c.id: Ledger(c.id, c.initial_cash) for c in clients}
     res = Result(ledgers, {c.id: [] for c in clients})
     res.market_breach_days = {c.id: 0 for c in clients}
     res.breach_days = {c.id: 0 for c in clients}
 
+    risk_off = False
     for day, prices in enumerate(path.prices):
-        risk_off = strategy.is_risk_off(path.prices[: day + 1])
+        seen = path.prices[: day + 1]  # the strategy never sees a later price
+        risk_off = strategy.is_risk_off(seen, risk_off)
+        vols = strategy.trailing_vols(seen, strategy.TILT_WINDOW)
         res.risk_off_days += risk_off
         for c in clients:
-            _step(c, ledgers[c.id], day, prices, risk_off, res)
+            _step(c, ledgers[c.id], day, prices, risk_off, vols, res, active)
     return res
 
 
-def _step(c: Client, led: Ledger, day: int, prices: dict[str, Decimal], risk_off: bool, res: Result) -> None:
+def _step(
+    c: Client,
+    led: Ledger,
+    day: int,
+    prices: dict[str, Decimal],
+    risk_off: bool,
+    vols: dict[str, float] | None,
+    res: Result,
+    active: bool,
+) -> None:
     flow = c.flows.get(day, Decimal(0))
     if flow > 0:
         led.deposit(day, flow)
     withdrawal = -flow if flow < 0 else Decimal(0)
 
-    target = strategy.targets(c.mandate, risk_off)
     in_breach = bool(compliance.breaches(c.mandate, led.cash, led.holdings, prices))
     res.market_breach_days[c.id] += in_breach
     nav = led.value(prices)
     weights = {s: q * prices[s] / nav for s, q in led.holdings.items()} if nav > 0 else {}
 
-    if day == 0 or rebalancer.needs_rebalance(weights, target, flow != 0, in_breach):
+    if active:
+        target = strategy.targets(c.mandate, risk_off, vols)
+        trade = day == 0 or rebalancer.needs_rebalance(weights, target, flow != 0, in_breach)
+    else:
+        # holding today's mix as the target turns a withdrawal into pro-rata sells
+        target = strategy.targets(c.mandate, False) if day == 0 else weights
+        trade = day == 0 or withdrawal > 0
+
+    if trade:
         for order in rebalancer.plan(c.id, led.cash, led.holdings, prices, target, withdrawal):
             decision = compliance.check(c.mandate, led.cash, led.holdings, prices, order)
             if decision.approved:

@@ -13,10 +13,16 @@ MANDATES = sorted({c.mandate for s in range(20) for c in generate(s, 50, 504)}, 
 FLAT = {s: D("100") for s in ASSET_BY_SYMBOL}
 
 
+VOLS = st.one_of(
+    st.none(),
+    st.fixed_dictionaries({s: st.floats(0.0, 2.0) for s in ASSET_BY_SYMBOL}),
+)
+
+
 @settings(max_examples=300)
-@given(st.sampled_from(MANDATES), st.booleans())
-def test_targets_respect_mandate_with_margin(mandate, risk_off):
-    t = strategy.targets(mandate, risk_off)
+@given(st.sampled_from(MANDATES), st.booleans(), VOLS)
+def test_targets_respect_mandate_with_margin(mandate, risk_off, vols):
+    t = strategy.targets(mandate, risk_off, vols)
     assert not set(t) & mandate.excluded
     assert all(w <= mandate.max_weight - strategy.MARGIN for w in t.values())
     equity = sum(w for s, w in t.items() if ASSET_BY_SYMBOL[s].asset_class is AssetClass.EQUITY)
@@ -24,6 +30,27 @@ def test_targets_respect_mandate_with_margin(mandate, risk_off):
     investable = 1 - mandate.min_cash - strategy.CASH_BUFFER
     # fully invested (within rounding) - leaving money idle is not a free way to stay compliant
     assert investable - D("0.0001") <= sum(t.values()) <= investable
+
+
+def test_tilt_keeps_class_totals_and_favours_the_calmer_fund():
+    raw = strategy.BASE["aggressive"]
+    vols = {s: 0.2 for s in ASSET_BY_SYMBOL} | {"SCAP": 0.4}
+    t = strategy.tilt(raw, vols)
+    by_class = lambda w, c: sum(v for s, v in w.items() if ASSET_BY_SYMBOL[s].asset_class is c)
+    for c in AssetClass:
+        assert abs(by_class(t, c) - by_class(raw, c)) < D("1e-12")
+    assert t["SCAP"] < raw["SCAP"] and t["MCAP"] > raw["MCAP"]
+    # equity 0.75; SCAP policy share 0.20/0.75, inverse-vol share 0.2; half each
+    assert abs(t["SCAP"] - D("0.75") * (D("0.5") * D("0.20") / D("0.75") + D("0.5") * D("0.2"))) < D("1e-12")
+    assert t["GSEC"] == raw["GSEC"]  # only fund in its class: untouched
+
+
+def test_tilt_ignores_a_class_that_barely_moved():
+    # found by Hypothesis: a vol of 5e-324 made 1/vol infinite
+    raw = strategy.BASE["balanced"]
+    vols = {s: 0.2 for s in ASSET_BY_SYMBOL} | {"SCAP": 5e-324}
+    t = strategy.tilt(raw, vols)
+    assert all(t[s] == raw[s] for s in ("LCAP", "MCAP", "SCAP"))
 
 
 def test_risk_off_cuts_equity():
@@ -34,14 +61,24 @@ def test_risk_off_cuts_equity():
 
 def test_risk_off_signal_needs_enough_history():
     path = simulate(1, 10)
-    assert strategy.is_risk_off(path.prices) is False
+    assert strategy.is_risk_off(path.prices, False) is False
 
 
 def test_risk_off_signal_fires_in_a_crash():
     calm = [{"LCAP": D("100")}] * 5
     swings = [{"LCAP": D("100") * (D("1.04") if i % 2 else D("0.96"))} for i in range(25)]
-    assert strategy.is_risk_off(calm + swings)
-    assert not strategy.is_risk_off(calm * 6)
+    assert strategy.is_risk_off(calm + swings, False)
+    assert not strategy.is_risk_off(calm * 6, False)
+
+
+def test_risk_off_has_hysteresis():
+    # ~25% annualised vol: between the exit and entry thresholds
+    px = [D("101.6") if i % 2 else D("100") for i in range(30)]
+    middling = [{"LCAP": p} for p in px]
+    vol = strategy.trailing_vols(middling, strategy.VOL_WINDOW)["LCAP"]
+    assert strategy.RISK_ON_VOL < vol < strategy.RISK_OFF_VOL
+    assert not strategy.is_risk_off(middling, was_risk_off=False)  # not high enough to enter
+    assert strategy.is_risk_off(middling, was_risk_off=True)  # not low enough to leave
 
 
 @settings(max_examples=200)
