@@ -6,7 +6,7 @@ Target Commit Hash: in the submission form (a file cannot hold its own commit's 
 
 ## 1. Problem Definition
 
-Manage 50 accounts for 504 trading days, each with a mandate: per-asset cap, equity cap, minimum cash, excluded assets. Earn good risk-adjusted returns through crashes and cash flows, with no account ever left outside its mandate.
+Manage 50 accounts for 504 trading days, each with a mandate: per-asset cap, equity cap, minimum cash, excluded assets. Earn risk-adjusted returns through crashes and cash flows, never leaving an account outside its mandate.
 
 ## 2. Solution Approach with use case
 
@@ -16,21 +16,21 @@ Manage 50 accounts for 504 trading days, each with a mandate: per-asset cap, equ
 4. When large-cap volatility spikes, halve equity and high-yield in favour of bonds and the liquid fund.
 5. An independent compliance gate checks every order before the ledger posts it.
 
-Trade-offs: rules over mean-variance, because expected returns are too noisy to optimise. The cap margin costs tracking error but absorbs fees and drift. The drift band trades responsiveness for turnover.
+Trade-offs: rules over mean-variance (expected returns are too noisy to optimise); the cap margin costs tracking error but absorbs fees and drift; the drift band trades responsiveness for turnover.
 
 ## 3. User Interface Design
 
-A CLI: summary on screen, CSVs in `out/`, optional prices CSV and clients JSON.
+A CLI, plus `out/index.html`: one self-contained page with charts and a sortable account table. Optional inputs: prices CSV, clients JSON.
 
 ## 4. System Architecture & Technical Approach
 
 The market has 3 factors (equity, rates, credit) and a 2-state Markov regime; stress means 2.5x volatility and negative drift.
 
 Four roles, each a pure function:
-- **Strategy**: profile weights. Then an inverse-volatility split inside each asset class (blended 50/50 with policy, 60-day window). Then a risk-off overlay: 20-day volatility, on above 30%, off below 22%. Then water-filling into the mandate.
+- **Strategy**: profile weights, then an inverse-volatility split inside each asset class (50/50 with policy, 60-day window), then a risk-off overlay (20-day volatility, on above 30%, off below 22%), then water-filling into the mandate.
 - **Rebalancer**: sells before buys; units rounded down; fees reserved.
 - **Compliance gate**: simulates each order and approves it only if the resulting state is breach-free. Sells need only "not short", so a breached account can always sell back into line.
-- **Ledger**: append-only and atomic: the new state is computed before it is applied. `replay()` must equal the live state.
+- **Ledger**: append-only and atomic (new state computed before applying); `replay()` must equal live state.
 
 Money is `Decimal` (paise, banker's rounding); floats only in simulation and volatility. Runtime is standard library only.
 
@@ -40,7 +40,7 @@ Guaranteed and tested: zero breach-days after trading; no negative cash or short
 
 Adversarial and edge cases tested: a hostile rebalancer injecting bad orders; withdrawing three times the account value (the shortfall is reported); a fee pushing a position over its cap; dust holdings of excluded assets; near-zero volatility; malformed input files.
 
-There are 74 tests, including Hypothesis properties. Hand mutations confirmed the tests fail when the gate, sell ordering, margin, hysteresis or return maths break. Accounts are independent within a day.
+74 tests, including Hypothesis properties. Hand mutations confirmed they fail when the gate, sell ordering, margin, hysteresis or return maths break.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
@@ -56,7 +56,7 @@ Environment: Docker `python:3.12.8-slim`, Apple M5, one process. Simulated marke
 
 Active wins on Sharpe in 14/20 paths and on drawdown in 15/20. Returns are time-weighted.
 
-Latency per account-day: p50 19 µs, p90 25 µs, p99 73 µs. Throughput is about 46,000 account-days/s, flat from 50 to 500 accounts. Cold `make run` from a fresh clone: 68 s.
+Latency per account-day: p50 19 µs, p90 25 µs, p99 73 µs. About 46,000 account-days/s, flat from 50 to 500 accounts. Cold `make run` from a fresh clone: 68 s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
@@ -64,13 +64,13 @@ Latency per account-day: p50 19 µs, p90 25 µs, p99 73 µs. Throughput is about
 - Risk-off raises turnover from 19% to 70% for smaller drawdowns. Hysteresis cut it by 20% at equal Sharpe.
 - The ledger is in memory: replayable, but not durable.
 
-At 10x (500 accounts) a run takes 5.3 s on one core; the bottleneck is single-process Decimal maths. Fixes: shard accounts across workers and broadcast the daily signal. Persist the ledger append-only (Postgres keyed by account and sequence, or Kafka partitioned by account). Make the gate a service that every order path must call.
+At 10x (500 accounts) a run takes 5.3 s on one core; the bottleneck is single-process Decimal maths. Fixes: shard accounts across workers, broadcast the daily signal, persist the ledger append-only (Postgres or Kafka, keyed by account), and run the gate as a mandatory service.
 
 ## 8. AI Assistance Audit Log
 
 Claude Code (Claude Opus 5.5) drafted code and tests; I reviewed every change.
 
 Flaws caught:
-1. **Calibration**: the first simulator gave large-cap equity about +1% a year; the stress drift erased the premium. A premium-ordering test caught it.
-2. **Overflow**: the inverse-vol tilt guarded only `vol <= 0`. Hypothesis produced a volatility of 5e-324, `1/vol` became infinite, and Decimal raised. Fixed with a volatility floor and a regression test.
-3. **Misleading headline**: annual returns of 50–75% came from one extreme bull path, not a bug. The report now checks 20 more paths.
+1. **Calibration**: the first simulator gave large-cap equity ~+1% a year; stress drift erased the premium. A premium-ordering test caught it.
+2. **Overflow**: the inverse-vol tilt guarded only `vol <= 0`. Hypothesis produced vol = 5e-324; `1/vol` became infinite and Decimal raised. Fixed with a floor and a regression test.
+3. **Fee breach**: the AI assumed a buy can only breach the bought asset's cap. With CORP at exactly 30%, buying GSEC pays a ₹0.50 fee, NAV falls, and CORP becomes 30.00015%. The post-trade gate rejected it; the AI's test expected approval. Fixed the test, added a regression test; hence the 1% cap margin.
