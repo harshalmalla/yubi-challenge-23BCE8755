@@ -7,3 +7,4 @@ out/
 docs/
 learn/
 .DS_Store
+*.pdf
