@@ -27,7 +27,7 @@ A CLI, plus `out/index.html`: one self-contained page with charts and a sortable
 The market has 3 factors (equity, rates, credit) and a 2-state Markov regime; stress means 2.5x volatility and negative drift.
 
 Four roles, each a pure function:
-- **Strategy**: profile weights, then an inverse-volatility split inside each asset class (50/50 with policy, 60-day window), then a risk-off overlay (20-day volatility, on above 30%, off below 22%), then water-filling into the mandate.
+- **Strategy**: profile weights, inverse-vol split per class (50/50 with policy, 60-day window), risk-off overlay (20-day vol: on >30%, off <22%), water-filling into mandate.
 - **Rebalancer**: sells before buys; units rounded down; fees reserved.
 - **Compliance gate**: simulates each order and approves it only if the resulting state is breach-free. Sells need only "not short", so a breached account can always sell back into line.
 - **Ledger**: append-only and atomic (new state computed before applying); `replay()` must equal live state.
@@ -38,7 +38,7 @@ Money is `Decimal` (paise, banker's rounding); floats only in simulation and vol
 
 Guaranteed and tested: zero breach-days after trading; no negative cash or short positions; no excluded buys; `replay() == state` for every account. No lookahead: doubling all prices after day 100 leaves earlier trades identical.
 
-Adversarial and edge cases tested: a hostile rebalancer injecting bad orders; withdrawing three times the account value (the shortfall is reported); a fee pushing a position over its cap; dust holdings of excluded assets; near-zero volatility; malformed input files.
+Adversarial/edge cases tested: hostile rebalancer injecting bad orders; withdrawing 3x account value (shortfall reported); fee pushing a position over cap; dust excluded holdings; near-zero volatility; malformed inputs.
 
 74 tests, including Hypothesis properties. Hand mutations confirmed they fail when the gate, sell ordering, margin, hysteresis or return maths break.
 
@@ -54,7 +54,7 @@ Environment: Docker `python:3.12.8-slim`, Apple M5, one process. Simulated marke
 | turnover per year | 70% | 1.7% |
 | breach-days after trading | **0** | 60,629 |
 
-Active wins on Sharpe in 14/20 paths and on drawdown in 15/20. Returns are time-weighted.
+Active beats buy-and-hold on Sharpe in 14/20 paths and drawdown in 15/20 (time-weighted returns).
 
 Latency per account-day: p50 19 µs, p90 25 µs, p99 73 µs. About 46,000 account-days/s, flat from 50 to 500 accounts. Cold `make run` from a fresh clone: 68 s.
 
@@ -68,7 +68,7 @@ At 10x (500 accounts) a run takes 5.3 s on one core; the bottleneck is single-pr
 
 ## 8. AI Assistance Audit Log
 
-Claude Code (Claude Opus 5.5) drafted code and tests; I reviewed every change.
+I designed the architecture and constraints (Decimal money, independent compliance gate, no lookahead) and reviewed every change; Claude Code (Claude Opus 5.5) assisted with implementation and wrote the tests.
 
 Flaws caught:
 1. **Calibration**: the first simulator gave large-cap equity ~+1% a year; stress drift erased the premium. A premium-ordering test caught it.
