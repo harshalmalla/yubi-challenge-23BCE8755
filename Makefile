@@ -1,6 +1,6 @@
 IMAGE := yubi-portfolio
 
-.PHONY: run build test local
+.PHONY: run build test bench local
 
 build:
 	docker build -t $(IMAGE) .
@@ -12,6 +12,9 @@ run: build
 
 test: build
 	docker run --rm $(IMAGE) pytest -q
+
+bench: build
+	docker run --rm $(IMAGE) python -m portfolio.bench
 
 local:
 	PYTHONPATH=src python3 -m portfolio
