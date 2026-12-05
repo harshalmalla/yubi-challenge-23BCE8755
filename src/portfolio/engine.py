@@ -99,11 +99,13 @@ def _step(
 
     if trade:
         slip = Decimal(slippage_bps) / 10_000
-        for order in rebalancer.plan(c.id, led.cash, led.holdings, known, target, withdrawal):
+        # on a breach day no trade is too small: a sliver over a cap must still go
+        min_trade = Decimal(0) if in_breach else rebalancer.MIN_TRADE
+        for order in rebalancer.plan(c.id, led.cash, led.holdings, known, target, withdrawal, min_trade):
             sign = 1 if order.side is Side.BUY else -1
             quote = prices.get(order.symbol)  # an unknown symbol is the gate's to reject
             fill = None if quote is None else quote * (1 + sign * slip)
-            decision = compliance.check(c.mandate, led.cash, led.holdings, prices, order, fill)
+            decision = compliance.check(c.mandate, led.cash, led.holdings, prices, order, fill, withdrawal)
             if decision.approved:
                 led.fill(day, order, fill, ASSET_BY_SYMBOL[order.symbol].cost_bps)
                 res.approved_orders += 1

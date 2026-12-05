@@ -23,7 +23,8 @@ docker run --rm -v "$PWD/out:/app/out" yubi-portfolio
 ```
 
 Other targets: `make test` (tests only), `make bench` (latency and scaling),
-`make local` (no Docker; needs Python 3.12+ and nothing else).
+`make adversary` (attack the gate, then audit), `make local` (no Docker; needs
+Python 3.12+ and nothing else).
 
 ## Inputs
 
@@ -75,6 +76,28 @@ refuses anything that would leave cash or a position negative. A test
 replaces the rebalancer with a hostile one, and the system stays at zero
 breaches.
 
+## Adversary and auditor
+
+`make adversary` puts an opposing agent between the rebalancer and the gate.
+Every account-day it forces a trade and slips in orders built to break a
+rule: too big, excluded, short, unknown asset, bad units, a few units over a
+cap, over the equity cap, draining the cash floor. The market gaps down 25%
+twice and some clients withdraw twice their balance.
+
+`audit.py` then checks the result with its own code, sharing none with the
+gate or the ledger. It rebuilds each account from its transactions, re-prices
+every fee, checks every fill price against the market, and re-checks every
+limit at every close. It must find nothing and agree with the engine on every
+NAV and breach-day. Every normal run is audited too (`summary.txt`).
+
+A control run swaps the gate for one that only stops what the ledger would
+refuse. The auditor must then report violations, which shows it is not
+passing everything.
+
+The harness found two gaps, both fixed and tested in `tests/test_audit.py`:
+the gate let a buy spend cash promised to that day's withdrawal, and a sliver
+over a cap smaller than the ₹1,000 minimum trade was never sold.
+
 ## Layout
 
 | file | role |
@@ -88,6 +111,8 @@ breaches.
 | `src/portfolio/compliance.py` | pre-trade gate and breach check |
 | `src/portfolio/ledger.py` | append-only ledger per account |
 | `src/portfolio/engine.py` | daily loop; also the buy-and-hold baseline |
+| `src/portfolio/audit.py` | independent auditor of a finished run |
+| `src/portfolio/adversary.py` | attack harness and control run |
 | `src/portfolio/report.py` | returns, risk, turnover, CSV output |
 | `src/portfolio/html_report.py` | the HTML report |
 | `src/portfolio/bench.py` | latency and scaling benchmark |
@@ -106,8 +131,11 @@ breaches.
 | decisions use no future prices | `test_engine.py::test_no_lookahead` |
 | excluded assets are never bought | `test_engine.py::check_invariants` |
 | withdrawals that cannot be paid are reported, not hidden | `test_engine.py::test_withdraw_everything` |
+| an opposing agent cannot get a bad order past the gate | `test_audit.py::test_adversary_cannot_break_the_gate` |
+| the auditor catches forged transactions and a missing gate | `test_audit.py` |
+| no order spends cash due to today's withdrawal | `test_audit.py::test_gate_will_not_spend_cash_promised_to_a_withdrawal` |
 
-The suite has 79 tests. Many are Hypothesis property tests, set up so the
+The suite has 85 tests. Many are Hypothesis property tests, set up so the
 same examples run every time.
 
 ## Output

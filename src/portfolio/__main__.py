@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 from . import engine, html_report, report
+from .audit import audit
 from .clients import generate
 from .inputs import load_clients, load_prices
 from .market import simulate
@@ -38,6 +39,10 @@ def main(argv: list[str] | None = None) -> int:
     active = engine.run(clients, path, **execution)
     timings["active run"] = time.perf_counter() - t
     t = time.perf_counter()
+    found = audit(clients, path.prices, {k: led.txns for k, led in active.ledgers.items()}, args.slippage_bps)
+    agrees = found.breach_days == active.breach_days and found.nav == active.nav
+    timings["independent audit"] = time.perf_counter() - t
+    t = time.perf_counter()
     hold = engine.run(clients, path, active=False)
     timings["buy-and-hold run"] = time.perf_counter() - t
 
@@ -54,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     # with lag 1 a market breach is only seen the next day, so one day over a limit is expected
     allowed = args.lag
     ok = max(active.max_breach_streak.values()) <= allowed and not active.failed_withdrawals
-    text = report.summary(header, clients, active, hold, stats, timings, len(clients) * len(path.prices))
+    ok = ok and agrees and not found.violations
+    audited = f"{len(found.violations)} violations, {'agrees' if agrees else 'DISAGREES'} with the engine"
+    text = report.summary(header, clients, active, hold, stats, timings, len(clients) * len(path.prices), audited)
     rows = []
     if args.paths and not args.prices:
         t = time.perf_counter()

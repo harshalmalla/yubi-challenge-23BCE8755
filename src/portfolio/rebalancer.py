@@ -31,6 +31,7 @@ def plan(
     prices: dict[str, Decimal],
     target: dict[str, Decimal],
     withdrawal: Decimal = Decimal(0),
+    min_trade: Decimal = MIN_TRADE,
 ) -> list[Order]:
     values = {s: q * prices[s] for s, q in holdings.items()}
     nav_after = cash + sum(values.values(), Decimal(0)) - withdrawal
@@ -43,7 +44,7 @@ def plan(
         gap = target.get(s, Decimal(0)) * nav_after - values.get(s, Decimal(0))
         # a position with no target (e.g. now excluded) is sold to zero, even if tiny
         exit_all = s in holdings and s not in target
-        if abs(gap) < MIN_TRADE and not exit_all:
+        if abs(gap) < min_trade and not exit_all:
             continue
         if gap < 0:
             qty = holdings[s] if exit_all else min(_floor_units(-gap / prices[s]), holdings[s])

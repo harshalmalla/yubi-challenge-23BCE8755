@@ -63,14 +63,14 @@ def test_hostile_orders_are_all_blocked(monkeypatch):
     # a broken or malicious rebalancer: every plan also carries bad orders
     honest = rebalancer.plan
 
-    def hostile(account, cash, holdings, prices, target, withdrawal=D(0)):
+    def hostile(account, cash, holdings, prices, target, withdrawal=D(0), min_trade=rebalancer.MIN_TRADE):
         bad = [
             Order(account, "SCAP", Side.BUY, D("100000")),  # far over any cap
             Order(account, "HY", Side.BUY, D("1")),  # excluded for many clients
             Order(account, "GOLD", Side.SELL, holdings.get("GOLD", D(0)) + 1),  # short
             Order(account, "XYZ", Side.BUY, D("1")),  # not a real asset
         ]
-        return bad + honest(account, cash, holdings, prices, target, withdrawal)
+        return bad + honest(account, cash, holdings, prices, target, withdrawal, min_trade)
 
     monkeypatch.setattr(rebalancer, "plan", hostile)
     clients = generate(5, 20, 120)

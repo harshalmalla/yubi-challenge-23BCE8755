@@ -8,6 +8,9 @@ so a breached account can still sell back into line. So trading can never
 cause a breach (active breach). Market moves and withdrawals can still push
 an account over a limit (passive breach); breaches() reports those so the
 rebalancer can sell them down.
+
+Cash the client is withdrawing today is reserved: every order is judged on
+the state after that withdrawal is paid, so no order can spend it.
 """
 from dataclasses import dataclass
 from decimal import Decimal
@@ -32,9 +35,11 @@ def check(
     prices: dict[str, Decimal],
     order: Order,
     fill_price: Decimal | None = None,
+    reserved: Decimal = Decimal(0),
 ) -> Decision:
     """fill_price is what the order trades at (with slippage); holdings are
-    still valued at prices. Defaults to prices[order.symbol]."""
+    still valued at prices. Defaults to prices[order.symbol]. reserved is
+    cash promised to today's withdrawal."""
     asset = ASSET_BY_SYMBOL.get(order.symbol)
     if asset is None:
         return Decision(False, f"unknown_symbol {order.symbol}")
@@ -50,20 +55,20 @@ def check(
             return Decision(False, f"short_sell {order.symbol} {order.units} > held {held}")
         after = dict(holdings)
         after[order.symbol] = held - order.units
-        before = _kinds(breaches(mandate, cash, holdings, prices))
-        new = [b for b in breaches(mandate, cash + delta, after, prices) if _kind(b) not in before]
+        before = _kinds(breaches(mandate, cash - reserved, holdings, prices))
+        new = [b for b in breaches(mandate, cash + delta - reserved, after, prices) if _kind(b) not in before]
         if new:
             return Decision(False, new[0])
         return Decision(True, OK)
 
     if order.symbol in mandate.excluded:
         return Decision(False, f"excluded {order.symbol}")
-    if cash + delta < 0:
-        return Decision(False, f"insufficient_cash need {-delta} have {cash}")
+    if cash + delta - reserved < 0:
+        return Decision(False, f"insufficient_cash need {-delta} have {cash - reserved}")
 
     after = dict(holdings)
     after[order.symbol] = held + order.units
-    problems = breaches(mandate, cash + delta, after, prices)
+    problems = breaches(mandate, cash + delta - reserved, after, prices)
     if problems:
         return Decision(False, problems[0])
     return Decision(True, OK)

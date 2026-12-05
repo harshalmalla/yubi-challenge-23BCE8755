@@ -137,6 +137,7 @@ def summary(
     stats: dict[str, list[AccountStats]],
     timings: dict[str, float],
     account_days: int,
+    audited: str = "not run",
 ) -> str:
     replay_ok = sum(1 for led in active.ledgers.values() if led.replay() == (led.cash, led.holdings))
     rejected = defaultdict(int)
@@ -154,6 +155,7 @@ def summary(
         *(f"    rejected: {k:<20} {n}" for k, n in sorted(rejected.items())),
         f"  failed withdrawals             {len(active.failed_withdrawals)}",
         f"  ledgers that replay to state   {replay_ok} / {len(clients)}",
+        f"  independent audit              {audited}",
         f"  risk-off days                  {active.risk_off_days}",
         "",
         "Results, mean across accounts            active   buy-and-hold",
