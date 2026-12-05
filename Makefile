@@ -13,7 +13,7 @@ run: build
 test: build
 	docker run --rm $(IMAGE) pytest -q
 
-# ruff (style and common bugs) and mypy (types), as CI runs them
+# ruff (style and common bugs) and mypy (types)
 lint: build
 	docker run --rm $(IMAGE) ruff check .
 	docker run --rm $(IMAGE) mypy

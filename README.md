@@ -22,8 +22,7 @@ docker build -t yubi-portfolio .
 docker run --rm -v "$PWD/out:/app/out" yubi-portfolio
 ```
 
-Other targets: `make test` (tests only), `make lint` (ruff and mypy, as CI
-runs them on every push), `make bench` (latency and scaling),
+Other targets: `make test` (tests only), `make lint` (ruff and mypy), `make bench` (latency and scaling),
 `make adversary` (attack the gate, then audit), `make overfit` (held-out
 paths, random base weights), `make local` (no Docker; needs
 Python 3.12+ and nothing else).

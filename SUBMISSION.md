@@ -40,7 +40,7 @@ Tested: zero breach-days after trading; zero unsuitable or excluded buys; no neg
 
 `make adversary`: an opposing agent injects nine kinds of rule-breaking orders daily, while markets gap 25% and clients withdraw twice their balance. An auditor sharing no code with the gate rebuilds every ledger and re-checks every limit: 0 violations. With the gate removed it reports 7,412.
 
-88 tests, including Hypothesis properties; CI also runs ruff and mypy. Hand mutations of the gate, sell ordering, margin, hysteresis and return maths each fail a test.
+88 tests, including Hypothesis properties; ruff and mypy pass. Hand mutations of the gate, sell ordering, margin, hysteresis and return maths each fail a test.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
