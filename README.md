@@ -167,7 +167,7 @@ refused it and the withdrawal fell short. Equity sells now go first.
 | no order spends cash due to today's withdrawal | `test_audit.py::test_gate_will_not_spend_cash_promised_to_a_withdrawal` |
 | a withdrawal is paid even when it leaves equity at its cap | `test_audit.py::test_equity_is_sold_first_when_a_withdrawal_leaves_equity_at_its_cap` |
 
-The suite has 87 tests. Many are Hypothesis property tests, set up so the
+The suite has 88 tests. Many are Hypothesis property tests, set up so the
 same examples run every time.
 
 ## Output
