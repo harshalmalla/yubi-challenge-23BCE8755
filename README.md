@@ -22,7 +22,8 @@ docker build -t yubi-portfolio .
 docker run --rm -v "$PWD/out:/app/out" yubi-portfolio
 ```
 
-Other targets: `make test` (tests only), `make bench` (latency and scaling),
+Other targets: `make test` (tests only), `make lint` (ruff and mypy, as CI
+runs them on every push), `make bench` (latency and scaling),
 `make adversary` (attack the gate, then audit), `make overfit` (held-out
 paths, random base weights), `make local` (no Docker; needs
 Python 3.12+ and nothing else).
@@ -65,7 +66,7 @@ for each account:
   deposit, if any
   strategy.targets()    profile weights -> tilt -> risk-off -> fit inside mandate
   rebalancer.plan()     orders, sells before buys, units rounded down
-  compliance.check()    every order, against the state it would create
+  compliance.check()    every order: suitability, then the state it would create
      approved -> ledger.fill()        append-only, atomic, replayable
      rejected -> logged with a reason
   pay withdrawal; count any breach left; record NAV
@@ -77,13 +78,25 @@ refuses anything that would leave cash or a position negative. A test
 replaces the rebalancer with a hostile one, and the system stays at zero
 breaches.
 
+## Suitability
+
+Every fund has a risk grade from 1 (LIQ) to 5 (HY, SCAP), like a fund
+riskometer, and every profile has a highest grade it may buy: 4 for
+conservative, 5 for the others. The gate checks this on every buy before the
+mandate. It is kept apart from the mandate on purpose: a client's own
+mandate can allow a fund (a JSON client can leave HY off its exclusions),
+but a conservative client still may not buy it. The auditor re-checks every
+buy against the same table, and the adversary tries an unsuitable buy every
+day.
+
 ## Adversary and auditor
 
 `make adversary` puts an opposing agent between the rebalancer and the gate.
 Every account-day it forces a trade and slips in orders built to break a
-rule: too big, excluded, short, unknown asset, bad units, a few units over a
-cap, over the equity cap, draining the cash floor. The market gaps down 25%
-twice and some clients withdraw twice their balance.
+rule: too big, excluded, unsuitable for the profile, short, unknown asset,
+bad units, a few units over a cap, over the equity cap, draining the cash
+floor. The market gaps down 25% twice and some clients withdraw twice their
+balance.
 
 `audit.py` then checks the result with its own code, sharing none with the
 gate or the ledger. It rebuilds each account from its transactions, re-prices
@@ -151,6 +164,7 @@ refused it and the withdrawal fell short. Equity sells now go first.
 | withdrawals that cannot be paid are reported, not hidden | `test_engine.py::test_withdraw_everything` |
 | an opposing agent cannot get a bad order past the gate | `test_audit.py::test_adversary_cannot_break_the_gate` |
 | the auditor catches forged transactions and a missing gate | `test_audit.py` |
+| no buy is riskier than the client's profile allows | `test_inputs.py::test_a_conservative_client_cannot_buy_high_risk_funds`, `test_audit.py::test_auditor_catches_an_unsuitable_buy` |
 | no order spends cash due to today's withdrawal | `test_audit.py::test_gate_will_not_spend_cash_promised_to_a_withdrawal` |
 | a withdrawal is paid even when it leaves equity at its cap | `test_audit.py::test_equity_is_sold_first_when_a_withdrawal_leaves_equity_at_its_cap` |
 
@@ -163,8 +177,8 @@ same examples run every time.
   files). Open it in any browser: growth of 1 rupee against buy-and-hold with
   risk-off periods shaded, accounts outside their mandate per day, the
   20-path table, and a sortable account table
-- `summary.txt`: integrity counts, returns against buy-and-hold by profile,
-  runtime, and a check across 20 more seeded market paths
+- `summary.txt`: first the 20-path comparison with buy-and-hold, then the
+  detail for one seed: integrity counts, returns by profile, runtime
 - `accounts.csv`: per-account metrics for both strategies
 - `rejections.csv`: every rejected order and its reason
 - `ledger.csv`: every transaction, for audit

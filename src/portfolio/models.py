@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_EVEN
+from decimal import ROUND_HALF_EVEN, Decimal
 from enum import Enum
 
 PAISE = Decimal("0.01")
@@ -27,6 +27,11 @@ class Asset:
     symbol: str
     asset_class: AssetClass
     cost_bps: int  # charged on each buy or sell
+    risk: int  # 1 (low) to 5 (very high), like a fund riskometer
+
+
+# suitability: the riskiest grade each profile may buy, whatever its mandate says
+MAX_RISK = {"conservative": 4, "balanced": 5, "aggressive": 5}
 
 
 @dataclass(frozen=True)

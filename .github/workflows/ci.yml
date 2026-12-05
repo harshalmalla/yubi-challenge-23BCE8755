@@ -1,0 +1,21 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image (installs the pinned tools)
+        run: docker build -t yubi-portfolio .
+      - name: Lint
+        run: docker run --rm yubi-portfolio ruff check .
+      - name: Type check
+        run: docker run --rm yubi-portfolio mypy
+      - name: Tests
+        run: docker run --rm yubi-portfolio pytest -q
+      - name: Adversary
+        run: docker run --rm yubi-portfolio python -m portfolio.adversary

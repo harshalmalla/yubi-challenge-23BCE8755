@@ -1,6 +1,6 @@
 IMAGE := yubi-portfolio
 
-.PHONY: run build test bench adversary overfit local
+.PHONY: run build test lint bench adversary overfit local
 
 build:
 	docker build -t $(IMAGE) .
@@ -12,6 +12,11 @@ run: build
 
 test: build
 	docker run --rm $(IMAGE) pytest -q
+
+# ruff (style and common bugs) and mypy (types), as CI runs them
+lint: build
+	docker run --rm $(IMAGE) ruff check .
+	docker run --rm $(IMAGE) mypy
 
 bench: build
 	docker run --rm $(IMAGE) python -m portfolio.bench

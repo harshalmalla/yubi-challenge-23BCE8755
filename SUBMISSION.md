@@ -14,7 +14,7 @@ Manage 50 accounts for 504 trading days, each with a mandate: per-asset cap, equ
 2. On day 0, invest to targets 1% under every cap.
 3. Each day, trade only on a 2% weight drift, a cash flow, or a limit breach.
 4. When large-cap volatility spikes, halve equity and high-yield into bonds and the liquid fund.
-5. An independent compliance gate checks every order before the ledger posts it.
+5. A compliance gate checks every order before the ledger posts it.
 
 Trade-offs: rules over mean-variance (expected returns too noisy to optimise); the cap margin absorbs fees and drift at some tracking error.
 
@@ -29,18 +29,18 @@ Market: 3 factors (equity, rates, credit), 2 regimes; stress has 2.5x volatility
 Four roles, each a pure function:
 - **Strategy**: profile weights, inverse-vol split per class, risk-off overlay (20-day vol: on >30%, off <22%), water-filling into mandate.
 - **Rebalancer**: sells before buys; units rounded down; fees reserved.
-- **Compliance gate**: simulates each order at its fill price. A buy must leave the account breach-free; a sell must not go short or add a breach. Cash due to today's withdrawal is reserved.
+- **Compliance gate**: checks suitability (no buy above the profile's risk grade), then simulates each order at its fill price: a buy must leave the account breach-free; a sell must not go short or add a breach. Cash due to today's withdrawal is reserved.
 - **Ledger**: append-only and atomic; `replay()` must equal live state.
 
-Money is `Decimal` (paise, banker's rounding); floats only in simulation and volatility. Runtime is standard library only.
+Money is `Decimal` (paise, banker's rounding); floats only in simulation and volatility. Runtime: standard library only.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-Guaranteed and tested: zero breach-days after trading; no negative cash or short positions; no excluded buys; `replay() == state` for every account. No lookahead: doubling all prices after day 100 leaves earlier trades identical.
+Tested: zero breach-days after trading; zero unsuitable or excluded buys; no negative cash or short positions; `replay() == state` for every account. No lookahead: doubling all prices after day 100 leaves earlier trades identical.
 
-`make adversary`: an opposing agent injects eight kinds of rule-breaking orders daily, while markets gap 25% and clients withdraw twice their balance. An independent auditor, sharing no code with the gate, rebuilds every ledger and re-checks every limit: 0 violations. With the gate removed it reports 5,270.
+`make adversary`: an opposing agent injects nine kinds of rule-breaking orders daily, while markets gap 25% and clients withdraw twice their balance. An auditor sharing no code with the gate rebuilds every ledger and re-checks every limit: 0 violations. With the gate removed it reports 7,412.
 
-87 tests, including Hypothesis properties. Hand mutations confirmed they fail when the gate, sell ordering, margin, hysteresis or return maths break.
+88 tests, including Hypothesis properties; CI also runs ruff and mypy. Hand mutations of the gate, sell ordering, margin, hysteresis and return maths each fail a test.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
@@ -58,9 +58,9 @@ Active beats buy-and-hold on Sharpe in 14/20 paths and drawdown in 15/20 (time-w
 
 Overfitting (`make overfit`): on 30 seeds never used in tuning (1000–1029), Sharpe 0.28 vs 0.15, winning 25/30; with random base weights, 26/30.
 
-Deciding on yesterday's prices and filling 10 bps worse (`--lag 1 --slippage-bps 10`): Sharpe 0.32, still 14/20 paths. Stale decisions leave 1,495 one-day breaches in 505,000 account-days.
+With next-day execution and 10 bps slippage (`--lag 1 --slippage-bps 10`): Sharpe 0.32, 14/20 paths; stale decisions leave 1,495 one-day breaches.
 
-Latency per account-day: p50 19 µs, p99 73 µs; about 46,000 account-days/s. Cold `make run` from a fresh clone: 68 s.
+Latency per account-day: p50 19 µs, p99 73 µs; about 46,000 account-days/s. Cold `make run` from a clone: 68 s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
@@ -76,5 +76,5 @@ I designed the architecture and constraints (Decimal money, independent complian
 Flaws caught:
 1. **Pending withdrawal**: the AI's gate let buys spend cash promised to that day's withdrawal, and the adversary did. The gate now reserves it.
 2. **Overflow**: the inverse-vol tilt guarded only `vol <= 0`. Hypothesis produced vol = 5e-324; `1/vol` became infinite and Decimal raised. Fixed with a floor.
-3. **Sell order**: on a held-out seed, a large withdrawal left equity at its cap; each bond sell's fee tipped it over, so the gate refused them. Equity now sells first.
+3. **Sell order**: on a held-out seed, after a large withdrawal, bond sells' fees tipped equity over its cap and were refused. Equity now sells first.
 4. **Fee breach**: with CORP at exactly 30%, buying GSEC paid a ₹0.50 fee that lifted CORP to 30.00015%. The gate rejected it; the AI's test expected approval. Hence the 1% cap margin.

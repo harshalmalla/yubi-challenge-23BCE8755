@@ -1,0 +1,28 @@
+[project]
+name = "yubi-portfolio"
+version = "1.0.0"
+description = "Autonomous portfolio management: 50 accounts, two simulated years, zero breaches"
+requires-python = ">=3.12"
+dependencies = []  # runtime is the standard library only
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 170  # asset tables and report rows read best on one line
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E731", "UP038"]  # short named lambdas for one-line helpers; isinstance with a tuple is fine
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["decimal.Decimal"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+check_untyped_defs = true
+warn_unused_ignores = true

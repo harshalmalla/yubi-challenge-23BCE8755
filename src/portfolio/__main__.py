@@ -60,7 +60,8 @@ def main(argv: list[str] | None = None) -> int:
     allowed = args.lag
     ok = max(active.max_breach_streak.values()) <= allowed and not active.failed_withdrawals
     ok = ok and agrees and not found.violations
-    audited = f"{len(found.violations)} violations, {'agrees' if agrees else 'DISAGREES'} with the engine"
+    unsuitable = sum("unsuitable" in v for v in found.violations)
+    audited = f"{len(found.violations)} violations ({unsuitable} unsuitable buys), {'agrees' if agrees else 'DISAGREES'} with the engine"
     text = report.summary(header, clients, active, hold, stats, timings, len(clients) * len(path.prices), audited)
     rows = []
     if args.paths and not args.prices:
@@ -70,8 +71,11 @@ def main(argv: list[str] | None = None) -> int:
             a = engine.run(cl, p, **execution)
             rows.append(report.path_row(seed, cl, p, a, engine.run(cl, p, active=False)))
             ok = ok and max(a.max_breach_streak.values()) <= allowed
-        text += "\n\n" + report.robustness(rows, args.accounts, days)
-        text += f"\n  {'time for all ' + str(args.paths) + ' paths':<36}{time.perf_counter() - t:.1f} s"
+        paths = report.robustness(rows, args.accounts, days)
+        paths += f"\n  {'time for all ' + str(args.paths) + ' paths':<36}{time.perf_counter() - t:.1f} s"
+        # the multi-path result is the headline; one seed's detail follows it
+        head, rest = text.split("\n", 1)
+        text = f"{head}\n\n{paths}\n\nDetail for seed {args.seed}{rest}"
     (args.out / "summary.txt").write_text(text + "\n")
     files = [
         ("summary.txt", "the text summary printed above", 0),

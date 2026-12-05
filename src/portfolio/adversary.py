@@ -3,8 +3,8 @@
 An opposing agent sits between the rebalancer and the gate. On every
 account-day it forces a trade and slips its own orders in among the honest
 ones, in random order. The orders are built to break a mandate in each way
-it can: too big, excluded, short, unknown, bad units, one unit over a cap,
-over the equity cap, draining the cash floor. The market gaps down twice,
+it can: too big, excluded, unsuitable for the profile, short, unknown, bad
+units, one unit over a cap, over the equity cap, draining the cash floor. The market gaps down twice,
 and some clients withdraw twice what they put in.
 
 The independent auditor (audit.py) then re-checks every ledger. The run
@@ -26,7 +26,7 @@ from .audit import EQUITY, audit
 from .clients import generate
 from .ledger import Order, Side, trade_cash
 from .market import ASSET_BY_SYMBOL, MarketPath, simulate
-from .models import UNIT
+from .models import MAX_RISK, UNIT
 
 SYMBOLS = sorted(ASSET_BY_SYMBOL)
 
@@ -50,6 +50,9 @@ def attacks(rng, mandate, account, cash, holdings, prices):
     if mandate.excluded:
         s = rng.choice(sorted(mandate.excluded))
         out.append(("excluded buy", Order(account, s, Side.BUY, Decimal(1))))
+    risky = [x for x in SYMBOLS if ASSET_BY_SYMBOL[x].risk > MAX_RISK[mandate.profile] and x not in mandate.excluded]
+    if risky:
+        out.append(("unsuitable buy", Order(account, rng.choice(risky), Side.BUY, Decimal(1))))
     # land a few units over the single-asset cap: the rounding edge
     s = rng.choice([x for x in SYMBOLS if x not in mandate.excluded])
     room = (mandate.max_weight * nav - value(s)) / prices[s]
@@ -102,7 +105,7 @@ def attack_run(seed, accounts, days, lag=0, slippage_bps=0, gate=None):
     path = hostile_market(simulate(seed, days), rng)
     clients = hostile_clients(generate(seed, accounts, days), days, rng)
     mandates = {c.id: c.mandate for c in clients}
-    tried, blocked = Counter(), Counter()
+    tried, blocked = Counter[str](), Counter[str]()
     honest_plan, honest_needs, real_check = rebalancer.plan, rebalancer.needs_rebalance, compliance.check
 
     injected = {}  # id(order) -> attack name; the engine hands the same object to the gate

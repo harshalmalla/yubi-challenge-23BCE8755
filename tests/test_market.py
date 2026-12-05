@@ -6,7 +6,7 @@ from portfolio.market import PARAMS, simulate
 
 def log_returns(path, symbol):
     px = [float(day[symbol]) for day in path.prices]
-    return [math.log(b / a) for a, b in zip(px, px[1:])]
+    return [math.log(b / a) for a, b in zip(px, px[1:], strict=False)]
 
 
 def test_same_seed_same_path():
@@ -43,8 +43,8 @@ def test_long_run_risk_premium_ordering():
 def test_stress_regime_happens_and_hurts_equity():
     path = simulate(11, 5000)
     rets = log_returns(path, "LCAP")
-    calm = [r for r, s in zip(rets, path.stressed[1:]) if not s]
-    stress = [r for r, s in zip(rets, path.stressed[1:]) if s]
+    calm = [r for r, s in zip(rets, path.stressed[1:], strict=False) if not s]
+    stress = [r for r, s in zip(rets, path.stressed[1:], strict=False) if s]
     assert stress, "no stress days in 20 years of simulation"
     assert statistics.mean(stress) < statistics.mean(calm)
     assert statistics.stdev(stress) > statistics.stdev(calm)

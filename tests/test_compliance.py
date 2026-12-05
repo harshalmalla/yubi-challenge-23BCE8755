@@ -1,12 +1,13 @@
 from decimal import Decimal
 
-from hypothesis import assume, given, settings, strategies as st
+from hypothesis import assume, given, settings
+from hypothesis import strategies as st
 
 from portfolio.clients import generate
 from portfolio.compliance import OK, breaches, check
 from portfolio.ledger import Ledger, Order, Side, trade_cash
 from portfolio.market import ASSET_BY_SYMBOL
-from portfolio.models import AssetClass, Mandate, units
+from portfolio.models import MAX_RISK, AssetClass, Mandate, units
 
 D = Decimal
 SYMBOLS = sorted(ASSET_BY_SYMBOL)
@@ -71,6 +72,7 @@ def test_approved_orders_are_accepted_by_the_ledger(mandate, cash, holdings, pri
 def test_reasonable_buys_from_cash_are_approved(mandate, sym, frac, prices):
     # a gate that rejects everything also has zero breaches; this proves it doesn't
     assume(sym not in mandate.excluded)
+    assume(ASSET_BY_SYMBOL[sym].risk <= MAX_RISK[mandate.profile])
     limit = min(mandate.max_weight, 1 - mandate.min_cash)
     if ASSET_BY_SYMBOL[sym].asset_class is AssetClass.EQUITY:
         limit = min(limit, mandate.max_equity)

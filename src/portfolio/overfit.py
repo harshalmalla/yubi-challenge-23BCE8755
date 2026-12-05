@@ -46,7 +46,7 @@ def random_base(rng: random.Random) -> dict[str, dict[str, Decimal]]:
 
 def main(draws: int = 10, seeds_per_draw: int = 3) -> int:
     rows = run_paths(HELD_OUT)
-    print(report.robustness(rows, ACCOUNTS, DAYS).replace("more market paths", "held-out market paths"))
+    print(report.robustness(rows, ACCOUNTS, DAYS).replace("market paths", "held-out market paths"))
     ok = sum(r.active_breach_days for r in rows) == 0
 
     rng, real = random.Random(0), strategy.BASE

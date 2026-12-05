@@ -16,14 +16,14 @@ TRADING_DAYS = 252
 PRICE_STEP = Decimal("0.0001")
 
 ASSETS = (
-    Asset("LIQ", AssetClass.CASH_LIKE, 1),
-    Asset("GSEC", AssetClass.GOVT, 5),
-    Asset("CORP", AssetClass.CREDIT, 10),
-    Asset("HY", AssetClass.CREDIT, 25),
-    Asset("LCAP", AssetClass.EQUITY, 5),
-    Asset("MCAP", AssetClass.EQUITY, 10),
-    Asset("SCAP", AssetClass.EQUITY, 20),
-    Asset("GOLD", AssetClass.GOLD, 10),
+    Asset("LIQ", AssetClass.CASH_LIKE, 1, risk=1),
+    Asset("GSEC", AssetClass.GOVT, 5, risk=2),
+    Asset("CORP", AssetClass.CREDIT, 10, risk=3),
+    Asset("HY", AssetClass.CREDIT, 25, risk=5),
+    Asset("LCAP", AssetClass.EQUITY, 5, risk=4),
+    Asset("MCAP", AssetClass.EQUITY, 10, risk=4),
+    Asset("SCAP", AssetClass.EQUITY, 20, risk=5),
+    Asset("GOLD", AssetClass.GOLD, 10, risk=4),
 )
 ASSET_BY_SYMBOL = {a.symbol: a for a in ASSETS}
 

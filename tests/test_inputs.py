@@ -3,7 +3,9 @@ from decimal import Decimal
 
 import pytest
 
+from portfolio.compliance import check
 from portfolio.inputs import load_clients, load_prices
+from portfolio.ledger import Order, Side
 from portfolio.market import ASSET_BY_SYMBOL
 
 SYMS = list(ASSET_BY_SYMBOL)
@@ -51,9 +53,15 @@ def test_clients_load_with_profile_defaults_and_overrides(tmp_path):
     assert c.flows == {5: Decimal("-1000.00")}
 
 
-def test_conservative_exclusions_cannot_be_dropped(tmp_path):
+def test_a_conservative_client_cannot_buy_high_risk_funds(tmp_path):
+    # the mandate may leave HY and SCAP allowed; suitability still refuses them
     c = load_clients(write_clients(tmp_path, [GOOD | {"profile": "conservative", "excluded": ["GOLD"]}]), days=10)[0]
-    assert c.mandate.excluded == {"GOLD", "HY", "SCAP"}
+    assert c.mandate.excluded == {"GOLD"}
+    prices = {s: Decimal("100") for s in ASSET_BY_SYMBOL}
+    for s in ("HY", "SCAP"):
+        d = check(c.mandate, Decimal("100000"), {}, prices, Order(c.id, s, Side.BUY, Decimal("1")))
+        assert d.reason.startswith("unsuitable"), d.reason
+    assert check(c.mandate, Decimal("100000"), {}, prices, Order(c.id, "LCAP", Side.BUY, Decimal("1"))).approved
 
 
 @pytest.mark.parametrize(

@@ -5,9 +5,10 @@ from decimal import Decimal
 
 from .models import Client, Mandate, money
 
-PROFILES = {
+PROFILES: dict[str, tuple[Decimal, Decimal, Decimal, set[str]]] = {
     # profile: (max single asset, max equity, min cash, always excluded)
-    "conservative": (Decimal("0.35"), Decimal("0.30"), Decimal("0.05"), {"HY", "SCAP"}),
+    # conservative clients cannot buy HY or SCAP either: that is suitability (models.MAX_RISK)
+    "conservative": (Decimal("0.35"), Decimal("0.30"), Decimal("0.05"), set()),
     "balanced": (Decimal("0.30"), Decimal("0.60"), Decimal("0.03"), set()),
     "aggressive": (Decimal("0.30"), Decimal("0.85"), Decimal("0.02"), set()),
 }

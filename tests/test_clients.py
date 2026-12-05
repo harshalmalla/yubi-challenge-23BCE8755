@@ -1,6 +1,7 @@
 from decimal import Decimal
 
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from portfolio.clients import generate
 from portfolio.market import ASSET_BY_SYMBOL

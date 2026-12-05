@@ -2,7 +2,8 @@
 from dataclasses import replace
 from decimal import Decimal
 
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from portfolio import engine, rebalancer
 from portfolio.clients import generate
@@ -46,9 +47,9 @@ def test_no_lookahead():
     altered = MarketPath(path.prices[:101] + future, path.stressed)
     clients = generate(3, 10, 200)
     a, b = engine.run(clients, path), engine.run(clients, altered)
+    early = lambda r, cid: [t for t in r.ledgers[cid].txns if t.day <= 100]
     for c in clients:
-        early = lambda r: [t for t in r.ledgers[c.id].txns if t.day <= 100]
-        assert early(a) == early(b)
+        assert early(a, c.id) == early(b, c.id)
 
 
 def test_withdraw_everything():
@@ -63,7 +64,7 @@ def test_hostile_orders_are_all_blocked(monkeypatch):
     # a broken or malicious rebalancer: every plan also carries bad orders
     honest = rebalancer.plan
 
-    def hostile(account, cash, holdings, prices, target, withdrawal=D(0), min_trade=rebalancer.MIN_TRADE):
+    def hostile(account, cash, holdings, prices, target, withdrawal=Decimal(0), min_trade=rebalancer.MIN_TRADE):
         bad = [
             Order(account, "SCAP", Side.BUY, D("100000")),  # far over any cap
             Order(account, "HY", Side.BUY, D("1")),  # excluded for many clients

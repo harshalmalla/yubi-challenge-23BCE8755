@@ -146,7 +146,7 @@ def render(
         pct, num = (lambda v: f"{v:.1%}"), (lambda v: f"{v:.2f}")
         robust = f"""
 <section>
-  <h2>Across {len(rows)} more market paths</h2>
+  <h2>Across {len(rows)} market paths</h2>
   <p class="lede">Seeds {rows[0].seed} to {rows[-1].seed}, each with its own market and clients.</p>
   <table class="compact">
     <thead><tr><th></th><th>Active</th><th>Buy-and-hold</th></tr></thead>
@@ -235,6 +235,7 @@ def render(
     {stat("Ledgers that replay", f"{replay_ok} / {n}", "replay matches live state")}
     {stat("Failed withdrawals", len(active.failed_withdrawals), "every withdrawal paid in full")}
   </div>
+{robust}
 
   <section>
     <h2>Growth of 1 rupee, mean across accounts</h2>
@@ -256,7 +257,7 @@ def render(
       <span><span class="key-line" style="background: var(--neutral)"></span>Buy-and-hold</span>
     </div>
   </section>
-{robust}
+
   <section>
     <h2>Accounts</h2>
     <p class="lede">{rejected} Click a column to sort.</p>

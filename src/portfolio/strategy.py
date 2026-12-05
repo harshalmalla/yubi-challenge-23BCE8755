@@ -45,7 +45,7 @@ def trailing_vols(history: list[dict[str, Decimal]], window: int) -> dict[str, f
     vols = {}
     for s in history[-1]:
         px = [float(day[s]) for day in history[-window - 1:]]
-        rets = [math.log(b / a) for a, b in zip(px, px[1:])]
+        rets = [math.log(b / a) for a, b in zip(px, px[1:], strict=False)]
         mean = sum(rets) / len(rets)
         var = sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)
         vols[s] = math.sqrt(var * 252)

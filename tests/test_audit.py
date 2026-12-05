@@ -56,6 +56,7 @@ def test_adversary_cannot_break_the_gate():
         assert max(found.max_streak.values()) <= lag
         assert blocked["excluded buy"] == tried["excluded buy"] > 0
         assert blocked["oversize buy"] == tried["oversize buy"] > 0
+        assert blocked["unsuitable buy"] == tried["unsuitable buy"] > 0
 
 
 def test_without_the_gate_the_auditor_sees_the_damage():
@@ -103,3 +104,12 @@ def test_sells_put_equity_first():
     target = {"CORP": D("0.1"), "GSEC": D("0.1"), "LCAP": D("0.1")}
     orders = rebalancer.plan("A", D("0"), holdings, FLAT, target)
     assert [o.symbol for o in orders] == ["LCAP", "CORP", "GSEC"]
+
+
+def test_auditor_catches_an_unsuitable_buy():
+    clients, path, _, txns = run_and_audit()
+    c = next(c for c in clients if c.mandate.profile == "conservative")
+    i = next(i for i, t in enumerate(txns[c.id]) if t.kind == "buy" and t.symbol == "LCAP")
+    forged = replace(txns[c.id][i], symbol="SCAP", price=path.prices[txns[c.id][i].day]["SCAP"])
+    found = audit(clients, path.prices, {**txns, c.id: txns[c.id][:i] + [forged] + txns[c.id][i + 1:]})
+    assert any("unsuitable buy" in v for v in found.violations)

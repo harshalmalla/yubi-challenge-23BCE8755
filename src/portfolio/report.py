@@ -39,7 +39,7 @@ class AccountStats:
 def account_stats(c: Client, res: Result, path: MarketPath) -> AccountStats:
     led, nav = res.ledgers[c.id], res.nav[c.id]
     rets = daily_returns(led.txns, nav)
-    rf = [0.0] + [float(b["LIQ"] / a["LIQ"]) - 1 for a, b in zip(path.prices, path.prices[1:])]
+    rf = [0.0] + [float(b["LIQ"] / a["LIQ"]) - 1 for a, b in zip(path.prices, path.prices[1:], strict=False)]
     excess = [r - rf[d] for d, r in rets]
     r_only = [r for _, r in rets]
 
@@ -67,7 +67,7 @@ def account_stats(c: Client, res: Result, path: MarketPath) -> AccountStats:
 
 def daily_returns(txns, nav: list[Decimal]) -> list[tuple[int, float]]:
     """(day, return) pairs; a day that starts with nothing invested is skipped."""
-    flows = defaultdict(Decimal)
+    flows = defaultdict[int, Decimal](Decimal)
     for t in txns:
         if t.kind in ("deposit", "withdraw") and t.day > 0:
             flows[t.day] += t.cash_delta
@@ -140,7 +140,7 @@ def summary(
     audited: str = "not run",
 ) -> str:
     replay_ok = sum(1 for led in active.ledgers.values() if led.replay() == (led.cash, led.holdings))
-    rejected = defaultdict(int)
+    rejected = defaultdict[str, int](int)
     for r in active.rejections:
         rejected[r.reason.split()[0]] += 1
 
@@ -223,7 +223,7 @@ def robustness(rows: list[PathRow], accounts: int, days: int) -> str:
     mean = lambda side, k: statistics.fmean(getattr(r, side)[k] for r in rows)
     wins = lambda better: sum(1 for r in rows if better(r))
     return "\n".join([
-        f"Across {n} more market paths (seeds {rows[0].seed}-{rows[-1].seed}), mean of account means",
+        f"Across {n} market paths (seeds {rows[0].seed}-{rows[-1].seed}), mean of account means",
         "                                          active   buy-and-hold",
         f"    annual return                   {mean('active', 'return'):>8.2%}   {mean('hold', 'return'):>8.2%}",
         f"    sharpe vs liquid fund           {mean('active', 'sharpe'):>8.2f}   {mean('hold', 'sharpe'):>8.2f}",

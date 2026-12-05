@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_EVEN, Decimal
 
 from .market import ASSET_BY_SYMBOL
-from .models import Client
+from .models import MAX_RISK, Client
 
 PAISA = Decimal("0.01")
 EQUITY = {s for s, a in ASSET_BY_SYMBOL.items() if a.asset_class.value == "equity"}
@@ -43,7 +43,7 @@ def _account(c: Client, prices, txns, slippage_bps, out: Audit) -> None:
     by_day = defaultdict(list)
     for t in txns:
         by_day[t.day].append(t)
-    cash, held = Decimal(0), defaultdict(Decimal)
+    cash, held = Decimal(0), defaultdict[str, Decimal](Decimal)
     out.breach_days[c.id] = out.max_streak[c.id] = 0
     out.nav[c.id] = []
     streak = 0
@@ -67,6 +67,8 @@ def _account(c: Client, prices, txns, slippage_bps, out: Audit) -> None:
                     bad(f"{where}: cash {t.cash_delta} fee {t.fee}, expected {expect} fee {fee}")
                 if t.kind == "buy" and t.symbol in c.mandate.excluded:
                     bad(f"{where}: bought an excluded asset")
+                if t.kind == "buy" and ASSET_BY_SYMBOL[t.symbol].risk > MAX_RISK[c.mandate.profile]:
+                    bad(f"{where}: unsuitable buy for a {c.mandate.profile} client")
                 held[t.symbol] += t.units if t.kind == "buy" else -t.units
                 if held[t.symbol] < 0:
                     bad(f"{where}: short position {held[t.symbol]}")

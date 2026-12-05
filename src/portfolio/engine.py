@@ -107,6 +107,7 @@ def _step(
             fill = None if quote is None else quote * (1 + sign * slip)
             decision = compliance.check(c.mandate, led.cash, led.holdings, prices, order, fill, withdrawal)
             if decision.approved:
+                assert fill is not None  # the gate rejects unknown symbols
                 led.fill(day, order, fill, ASSET_BY_SYMBOL[order.symbol].cost_bps)
                 res.approved_orders += 1
             else:

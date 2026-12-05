@@ -78,7 +78,7 @@ class Ledger:
         return self.cash + sum((q * prices[s] for s, q in self.holdings.items()), Decimal(0))
 
     def replay(self) -> tuple[Decimal, dict[str, Decimal]]:
-        cash, holdings = Decimal("0.00"), {}
+        cash, holdings = Decimal("0.00"), dict[str, Decimal]()
         for t in self.txns:
             cash, holdings = _apply(cash, holdings, t)
         return cash, holdings

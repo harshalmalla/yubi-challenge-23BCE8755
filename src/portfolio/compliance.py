@@ -11,13 +11,17 @@ rebalancer can sell them down.
 
 Cash the client is withdrawing today is reserved: every order is judged on
 the state after that withdrawal is paid, so no order can spend it.
+
+Suitability is checked on every buy, apart from the mandate: a client may
+never buy a fund riskier than their profile allows (models.MAX_RISK), even
+if their own mandate would let them.
 """
 from dataclasses import dataclass
 from decimal import Decimal
 
 from .ledger import Order, Side, trade_cash
 from .market import ASSET_BY_SYMBOL
-from .models import AssetClass, Mandate, units
+from .models import MAX_RISK, AssetClass, Mandate, units
 
 OK = "ok"
 
@@ -61,6 +65,8 @@ def check(
             return Decision(False, new[0])
         return Decision(True, OK)
 
+    if asset.risk > MAX_RISK[mandate.profile]:
+        return Decision(False, f"unsuitable {order.symbol} risk {asset.risk} > {mandate.profile} limit {MAX_RISK[mandate.profile]}")
     if order.symbol in mandate.excluded:
         return Decision(False, f"excluded {order.symbol}")
     if cash + delta - reserved < 0:
