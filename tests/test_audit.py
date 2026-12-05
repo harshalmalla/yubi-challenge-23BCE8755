@@ -83,3 +83,23 @@ def test_a_sliver_over_a_cap_is_sold_on_a_breach_day():
     assert rebalancer.plan("A", cash, holdings, FLAT, target) == []
     sells = rebalancer.plan("A", cash, holdings, FLAT, target, min_trade=D(0))
     assert any(o.symbol == "GSEC" and o.side is Side.SELL for o in sells)
+
+
+def test_equity_is_sold_first_when_a_withdrawal_leaves_equity_at_its_cap():
+    # found on held-out seed 1004: C005 withdrew 31% of its value on day 67,
+    # leaving equity at 59.99% of what remained. Sells went out alphabetically,
+    # so the GSEC and HY sells came first; each one's fee tipped equity over 60%
+    # and the gate refused them, and the withdrawal fell 914,513.70 short.
+    path, clients = simulate(1004, 504), generate(1004, 50, 504)
+    c005 = [c for c in clients if c.id == "C005"]
+    res = engine.run(c005, path)
+    assert res.failed_withdrawals == []
+    assert res.breach_days["C005"] == 0
+    assert not [r for r in res.rejections if r.day == 67]
+
+
+def test_sells_put_equity_first():
+    holdings = {"CORP": D("40"), "GSEC": D("40"), "LCAP": D("40")}
+    target = {"CORP": D("0.1"), "GSEC": D("0.1"), "LCAP": D("0.1")}
+    orders = rebalancer.plan("A", D("0"), holdings, FLAT, target)
+    assert [o.symbol for o in orders] == ["LCAP", "CORP", "GSEC"]

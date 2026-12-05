@@ -1,6 +1,6 @@
 IMAGE := yubi-portfolio
 
-.PHONY: run build test bench adversary local
+.PHONY: run build test bench adversary overfit local
 
 build:
 	docker build -t $(IMAGE) .
@@ -19,6 +19,10 @@ bench: build
 # an opposing agent attacks the gate; an independent auditor checks the result
 adversary: build
 	docker run --rm $(IMAGE) python -m portfolio.adversary
+
+# held-out market paths and random base weights: is the edge fitted to the dev seeds?
+overfit: build
+	docker run --rm $(IMAGE) python -m portfolio.overfit
 
 local:
 	PYTHONPATH=src python3 -m portfolio

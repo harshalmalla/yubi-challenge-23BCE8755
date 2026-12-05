@@ -23,7 +23,8 @@ docker run --rm -v "$PWD/out:/app/out" yubi-portfolio
 ```
 
 Other targets: `make test` (tests only), `make bench` (latency and scaling),
-`make adversary` (attack the gate, then audit), `make local` (no Docker; needs
+`make adversary` (attack the gate, then audit), `make overfit` (held-out
+paths, random base weights), `make local` (no Docker; needs
 Python 3.12+ and nothing else).
 
 ## Inputs
@@ -98,6 +99,22 @@ The harness found two gaps, both fixed and tested in `tests/test_audit.py`:
 the gate let a buy spend cash promised to that day's withdrawal, and a sliver
 over a cap smaller than the ₹1,000 minimum trade was never sold.
 
+## Overfitting check
+
+The strategy's numbers were chosen while looking at seed 7 and seeds 8-27.
+`make overfit` runs two checks against that:
+
+- seeds 1000-1029, never run while building, through the same comparison
+  with buy-and-hold;
+- ten draws of random base weights (same funds per profile), each on three
+  held-out seeds, for the active strategy and buy-and-hold alike. If the edge
+  came from the chosen base weights it would vanish here.
+
+The held-out paths found a bug the development seeds never hit: a large
+withdrawal left equity at 59.99% of what remained, and bond sells went out
+before equity sells. Each bond sell's fee tipped equity over 60%, so the gate
+refused it and the withdrawal fell short. Equity sells now go first.
+
 ## Layout
 
 | file | role |
@@ -113,6 +130,7 @@ over a cap smaller than the ₹1,000 minimum trade was never sold.
 | `src/portfolio/engine.py` | daily loop; also the buy-and-hold baseline |
 | `src/portfolio/audit.py` | independent auditor of a finished run |
 | `src/portfolio/adversary.py` | attack harness and control run |
+| `src/portfolio/overfit.py` | held-out paths and random base weights |
 | `src/portfolio/report.py` | returns, risk, turnover, CSV output |
 | `src/portfolio/html_report.py` | the HTML report |
 | `src/portfolio/bench.py` | latency and scaling benchmark |
@@ -134,8 +152,9 @@ over a cap smaller than the ₹1,000 minimum trade was never sold.
 | an opposing agent cannot get a bad order past the gate | `test_audit.py::test_adversary_cannot_break_the_gate` |
 | the auditor catches forged transactions and a missing gate | `test_audit.py` |
 | no order spends cash due to today's withdrawal | `test_audit.py::test_gate_will_not_spend_cash_promised_to_a_withdrawal` |
+| a withdrawal is paid even when it leaves equity at its cap | `test_audit.py::test_equity_is_sold_first_when_a_withdrawal_leaves_equity_at_its_cap` |
 
-The suite has 85 tests. Many are Hypothesis property tests, set up so the
+The suite has 87 tests. Many are Hypothesis property tests, set up so the
 same examples run every time.
 
 ## Output

@@ -3,13 +3,15 @@
 Targets are applied to the account value after today's withdrawal, so the
 sells raise the cash the client is taking out. Sells come before buys:
 the gate rejects buys while an account is over a limit, and buys need the
-cash the sells release.
+cash the sells release. Equity sells come first: the equity cap is the only
+limit shared across assets, and a bond sell's fee can tip an account sitting
+at that cap over it. Once equity is down to target, the other sells have room.
 """
 from decimal import ROUND_DOWN, Decimal
 
 from .ledger import Order, Side
 from .market import ASSET_BY_SYMBOL
-from .models import UNIT
+from .models import UNIT, AssetClass
 
 DRIFT_BAND = Decimal("0.02")
 MIN_TRADE = Decimal("1000")  # rupees; smaller orders cost more attention than they fix
@@ -54,6 +56,7 @@ def plan(
             qty = _floor_units(gap / prices[s] / (1 + Decimal(ASSET_BY_SYMBOL[s].cost_bps) / 10_000))
             if qty > 0:
                 buys.append(Order(account, s, Side.BUY, qty))
+    sells.sort(key=lambda o: ASSET_BY_SYMBOL[o.symbol].asset_class is not AssetClass.EQUITY)
     return sells + buys
 
 

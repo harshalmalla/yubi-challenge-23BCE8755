@@ -6,7 +6,7 @@ Target Commit Hash: in the submission form
 
 ## 1. Problem Definition
 
-Manage 50 accounts for 504 trading days, each with a mandate: per-asset cap, equity cap, minimum cash, excluded assets. Earn risk-adjusted returns through crashes and cash flows, never leaving an account outside its mandate.
+Manage 50 accounts for 504 trading days, each with a mandate: per-asset cap, equity cap, minimum cash, excluded assets. Earn risk-adjusted returns through crashes and cash flows without breaching a mandate.
 
 ## 2. Solution Approach with use case
 
@@ -20,11 +20,11 @@ Trade-offs: rules over mean-variance (expected returns too noisy to optimise); t
 
 ## 3. User Interface Design
 
-A CLI, plus `out/index.html`: a self-contained page with charts and a sortable account table. Optional inputs: prices CSV, clients JSON.
+A CLI, plus `out/index.html` with charts and a sortable account table. Optional inputs: prices CSV, clients JSON.
 
 ## 4. System Architecture & Technical Approach
 
-Market: 3 factors (equity, rates, credit), 2-state regime; stress means 2.5x volatility and negative drift.
+Market: 3 factors (equity, rates, credit), 2 regimes; stress has 2.5x volatility.
 
 Four roles, each a pure function:
 - **Strategy**: profile weights, inverse-vol split per class, risk-off overlay (20-day vol: on >30%, off <22%), water-filling into mandate.
@@ -38,9 +38,9 @@ Money is `Decimal` (paise, banker's rounding); floats only in simulation and vol
 
 Guaranteed and tested: zero breach-days after trading; no negative cash or short positions; no excluded buys; `replay() == state` for every account. No lookahead: doubling all prices after day 100 leaves earlier trades identical.
 
-`make adversary`: an opposing agent injects eight kinds of rule-breaking orders into every day's trades, while markets gap 25% and clients withdraw twice their balance. An independent auditor, sharing no code with the gate, rebuilds every ledger and re-checks every limit: 0 violations. With the gate removed it reports 5,267. Also tested: fee-driven breaches, near-zero volatility, malformed inputs.
+`make adversary`: an opposing agent injects eight kinds of rule-breaking orders daily, while markets gap 25% and clients withdraw twice their balance. An independent auditor, sharing no code with the gate, rebuilds every ledger and re-checks every limit: 0 violations. With the gate removed it reports 5,270.
 
-85 tests, including Hypothesis properties. Hand mutations confirmed they fail when the gate, sell ordering, margin, hysteresis or return maths break.
+87 tests, including Hypothesis properties. Hand mutations confirmed they fail when the gate, sell ordering, margin, hysteresis or return maths break.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
@@ -52,26 +52,29 @@ Environment: Docker `python:3.12.8-slim`, Apple M5, one process. Simulated marke
 | Sharpe vs liquid fund | 0.34 | 0.17 |
 | max drawdown | 11.7% | 14.9% |
 | turnover per year | 70% | 1.7% |
-| breach-days after trading | **0** | 60,629 |
+| breach-days after trading | **0** | 60,630 |
 
 Active beats buy-and-hold on Sharpe in 14/20 paths and drawdown in 15/20 (time-weighted returns).
 
+Overfitting (`make overfit`): on 30 seeds never used in tuning (1000–1029), Sharpe 0.28 vs 0.15, winning 25/30; with random base weights, 26/30.
+
 Deciding on yesterday's prices and filling 10 bps worse (`--lag 1 --slippage-bps 10`): Sharpe 0.32, still 14/20 paths. Stale decisions leave 1,495 one-day breaches in 505,000 account-days.
 
-Latency per account-day: p50 19 µs, p99 73 µs. About 46,000 account-days/s, flat from 50 to 500 accounts. Cold `make run` from a fresh clone: 68 s.
+Latency per account-day: p50 19 µs, p99 73 µs; about 46,000 account-days/s. Cold `make run` from a fresh clone: 68 s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
 - Risk-off raises turnover from 19% to 70% for smaller drawdowns. Hysteresis cut it by 20% at equal Sharpe.
 - The ledger is in memory: replayable, but not durable.
 
-At 10x (500 accounts) a run takes 5.3 s on one core; the bottleneck is single-process Decimal maths. Fixes: shard accounts across workers, broadcast the daily signal, persist the ledger append-only (Postgres or Kafka, keyed by account), and run the gate as a mandatory service.
+At 10x (500 accounts) a run takes 5.3 s on one core; the bottleneck is single-process Decimal maths. Fixes: shard accounts across workers, broadcast the daily signal, persist the ledger append-only, and run the gate as a mandatory service.
 
 ## 8. AI Assistance Audit Log
 
 I designed the architecture and constraints (Decimal money, independent compliance gate, no lookahead) and reviewed every change; Claude Code (Claude Opus 5.5) assisted with implementation and wrote the tests.
 
 Flaws caught:
-1. **Pending withdrawal**: the AI's gate ignored cash promised to that day's withdrawal. The adversary bought with it; the account ended with no cash. The gate now reserves it.
+1. **Pending withdrawal**: the AI's gate let buys spend cash promised to that day's withdrawal, and the adversary did. The gate now reserves it.
 2. **Overflow**: the inverse-vol tilt guarded only `vol <= 0`. Hypothesis produced vol = 5e-324; `1/vol` became infinite and Decimal raised. Fixed with a floor.
-3. **Fee breach**: the AI assumed a buy can only breach the bought asset's cap. With CORP at exactly 30%, buying GSEC pays a ₹0.50 fee, NAV falls, and CORP becomes 30.00015%. The gate rejected it; the AI's test expected approval. Test fixed; hence the 1% cap margin.
+3. **Sell order**: on a held-out seed, a large withdrawal left equity at its cap; each bond sell's fee tipped it over, so the gate refused them. Equity now sells first.
+4. **Fee breach**: with CORP at exactly 30%, buying GSEC paid a ₹0.50 fee that lifted CORP to 30.00015%. The gate rejected it; the AI's test expected approval. Hence the 1% cap margin.
