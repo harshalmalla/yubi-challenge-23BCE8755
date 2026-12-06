@@ -13,10 +13,9 @@ run: build
 test: build
 	docker run --rm $(IMAGE) pytest -q
 
-# ruff (style and common bugs) and mypy (types)
+# ruff (style and common bugs) and mypy (types), installed in a throwaway container
 lint: build
-	docker run --rm $(IMAGE) ruff check .
-	docker run --rm $(IMAGE) mypy
+	docker run --rm -v "$(CURDIR):/app" $(IMAGE) sh -c "pip install -q -r requirements-lint.txt && ruff check . && mypy"
 
 bench: build
 	docker run --rm $(IMAGE) python -m portfolio.bench
