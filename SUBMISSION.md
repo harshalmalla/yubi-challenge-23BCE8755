@@ -2,7 +2,7 @@ Submission Header: Problem 5 – Autonomous Portfolio Management System
 Candidate Name: Harshal Malla
 Institution & Roll Identifier: VIT-AP University | 23BCE8755
 GitHub Repository Link: https://github.com/harshalmalla/yubi-challenge-23BCE8755
-Target Commit Hash: in the submission form
+Target Commit Hash: 5fb6e86e45514529e66f1ed55198d0068cb625f1
 
 ## 1. Problem Definition
 
